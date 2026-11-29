@@ -40,8 +40,7 @@ class FakeDataSource @Inject constructor() {
 
     val requests = MutableStateFlow(
         listOf(
-            BloodRequest("r1", "h1", "Hôpital Charles Nicolle", BloodType.A_POS, 4, 1, Urgency.CRITICAL, "Tunis", createdAt = now - 2 * 60 * 60 * 1000),
-            BloodRequest("r2", "h1", "Hôpital Charles Nicolle", BloodType.O_NEG, 2, 0, Urgency.URGENT, "Tunis", createdAt = now - DAY),
+            BloodRequest("r1", "h1", "Hôpital Charles Nicolle", BloodType.A_POS, 4, 0, Urgency.CRITICAL, "Tunis", createdAt = now - 2 * 60 * 60 * 1000),            BloodRequest("r2", "h1", "Hôpital Charles Nicolle", BloodType.O_NEG, 2, 0, Urgency.URGENT, "Tunis", createdAt = now - DAY),
             BloodRequest("r3", "h2", "Hôpital Sahloul", BloodType.B_POS, 3, 0, Urgency.NORMAL, "Sousse", createdAt = now - 2 * DAY)
         )
     )

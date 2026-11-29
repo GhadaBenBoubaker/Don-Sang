@@ -1,0 +1,22 @@
+package com.example.blooddonation.domain.use_cases
+
+import com.example.blooddonation.common.Resource
+import com.example.blooddonation.data.repositories.BloodRequestRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import javax.inject.Inject
+
+/** L'hôpital confirme que le don a eu lieu. */
+class CompleteDonationUseCase @Inject constructor(
+    private val requestRepository: BloodRequestRepository
+) {
+    operator fun invoke(responseId: String): Flow<Resource<Unit>> = flow {
+        try {
+            emit(Resource.Loading())
+            requestRepository.completeDonation(responseId)
+            emit(Resource.Success(Unit))
+        } catch (e: Exception) {
+            emit(Resource.Error(e.localizedMessage ?: "Erreur inattendue"))
+        }
+    }
+}

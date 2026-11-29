@@ -6,5 +6,6 @@ data class DonorResponse(
     val donorId: String,
     val donorName: String,
     val bloodType: BloodType,
-    val respondedAt: Long
+    val respondedAt: Long,
+    val status: ResponseStatus = ResponseStatus.PENDING   // une nouvelle réponse est "en attente"
 )

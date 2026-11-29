@@ -43,22 +43,22 @@ class DonorHomeViewModel @Inject constructor(
     private val _action = MutableStateFlow(ActionState())
 
     // 1) On part de l'utilisateur connecté, puis on combine 4 flux de données.
-    //    Dès qu'un seul change (nouvelle demande, réponse...), l'état est recalculé.
+    //    Dès qu'un seul change (nouvelle demande, réponse confirmée...), l'état est recalculé.
     private val dataFlow = authRepository.observeCurrentUser()
         .filterNotNull()
         .flatMapLatest { user ->
             combine(
                 donorRepository.observeDonor(user.id),
                 getCompatibleRequests(user.id),
-                requestRepository.observeRespondedRequestIds(user.id),
+                requestRepository.observeDonorResponses(user.id),
                 donorRepository.observeDonationHistory(user.id)
-            ) { donor, requests, responded, history ->
+            ) { donor, requests, myResponses, history ->
                 DonorHomeState(
                     isLoading = false,
                     donor = donor,
                     eligibility = checkEligibility(donor?.lastDonationDate),
                     requests = requests,
-                    respondedIds = responded,
+                    responseStatuses = myResponses.associate { it.requestId to it.status },
                     history = history
                 )
             }
@@ -80,7 +80,7 @@ class DonorHomeViewModel @Inject constructor(
             .onEach { result ->
                 _action.value = when (result) {
                     is Resource.Loading -> ActionState(respondingRequestId = requestId)
-                    is Resource.Success -> ActionState(message = "Merci ! Ta réponse a été envoyée à l'hôpital.")
+                    is Resource.Success -> ActionState(message = "Ta réponse est envoyée. Attends la confirmation de l'hôpital.")
                     is Resource.Error -> ActionState(message = result.message ?: "Erreur inattendue")
                 }
             }

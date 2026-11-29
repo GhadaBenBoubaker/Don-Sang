@@ -61,7 +61,7 @@ fun AlertsTab(
         state.requests.forEach { request ->
             RequestCard(
                 request = request,
-                alreadyResponded = request.id in state.respondedIds,
+                responseStatus = state.responseStatuses[request.id],
                 canRespond = state.eligibility is EligibilityStatus.Eligible,
                 isSending = state.respondingRequestId == request.id,
                 onRespond = { onRespond(request.id) }
