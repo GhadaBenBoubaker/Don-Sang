@@ -68,6 +68,34 @@ class AuthRepositoryImpl @Inject constructor(
     override suspend fun signOut() {
         dataSource.currentUserId.value = null
     }
+    override suspend fun updateProfile(userId: String, name: String, city: String) {
+        delay(400)
+        // Le nom et la ville changent partout où ils apparaissent
+        dataSource.accounts.update { list ->
+            list.map { if (it.user.id == userId) it.copy(user = it.user.copy(name = name, city = city)) else it }
+        }
+        dataSource.donors.update { list ->
+            list.map { if (it.id == userId) it.copy(name = name, city = city) else it }
+        }
+        dataSource.responses.update { list ->
+            list.map { if (it.donorId == userId) it.copy(donorName = name) else it }
+        }
+        dataSource.requests.update { list ->
+            list.map { if (it.hospitalId == userId) it.copy(hospitalName = name) else it }
+        }
+    }
+
+    override suspend fun changePassword(userId: String, oldPassword: String, newPassword: String) {
+        delay(400)
+        val account = dataSource.accounts.value.firstOrNull { it.user.id == userId }
+            ?: throw IllegalStateException("Compte introuvable")
+        if (account.password != oldPassword) {
+            throw IllegalArgumentException("Ancien mot de passe incorrect")
+        }
+        dataSource.accounts.update { list ->
+            list.map { if (it.user.id == userId) it.copy(password = newPassword) else it }
+        }
+    }
 
     private fun checkEmailFree(email: String) {
         val taken = dataSource.accounts.value.any { it.user.email.equals(email.trim(), ignoreCase = true) }

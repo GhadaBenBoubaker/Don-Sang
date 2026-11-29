@@ -27,4 +27,7 @@ interface AuthRepository {
     ): AppUser
 
     suspend fun signOut()
+    suspend fun updateProfile(userId: String, name: String, city: String)
+
+    suspend fun changePassword(userId: String, oldPassword: String, newPassword: String)
 }

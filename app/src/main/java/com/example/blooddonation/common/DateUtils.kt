@@ -4,8 +4,11 @@ import java.text.ParseException
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
-
+import java.util.Date
 object DateUtils {
+    /** Transforme des millisecondes en texte "25/12/1999". */
+    fun format(millis: Long): String =
+        SimpleDateFormat("dd/MM/yyyy", Locale.FRANCE).format(Date(millis))
     private val FORMAT_REGEX = Regex("^\\d{2}/\\d{2}/\\d{4}$")
 
     /** Transforme "25/12/1999" en millisecondes, ou null si la date est invalide. */
