@@ -86,11 +86,6 @@ fun LoginScreen(
         }
 
         // Aide pour tester avec les faux comptes (à supprimer à la fin du projet)
-        Text(
-            text = "Comptes de test (mot de passe 1234) :\n" +
-                    "• amine@test.com (donneur)\n• hopital@test.com (hôpital)",
-            color = NavyText,
-            fontSize = 12.sp
-        )
+
     }
 }

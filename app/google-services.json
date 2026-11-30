@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "414184713912",
+    "project_id": "sangvie-c69a6",
+    "storage_bucket": "sangvie-c69a6.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:414184713912:android:eee0b3bbbf83c6a7394e4d",
+        "android_client_info": {
+          "package_name": "com.example.blooddonation"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD-2nNL4eIVJW-y-of7eQVp5DPWMp5UWq4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
