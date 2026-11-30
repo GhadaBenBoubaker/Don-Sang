@@ -1,5 +1,6 @@
 package com.example.blooddonation.ui
 
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -20,6 +21,7 @@ import com.example.blooddonation.ui.donor.ui_elements.DonorHomeScreen
 import com.example.blooddonation.ui.hospital.ui_elements.HospitalHomeScreen
 import com.example.blooddonation.ui.hospital.ui_elements.PublishRequestScreen
 import com.example.blooddonation.ui.hospital.ui_elements.RequestDetailScreen
+import com.example.blooddonation.ui.hospital_location.ui_elements.HospitalLocationScreen
 import com.example.blooddonation.ui.theme.BloodDonationTheme
 import com.example.blooddonation.ui.welcome.ui_elements.WelcomeScreen
 import dagger.hilt.android.AndroidEntryPoint
@@ -61,9 +63,21 @@ class MainActivity : ComponentActivity() {
                                 onRegistered = { role -> navController.navigateToHome(role) }
                             )
                         }
+
+                        // Espace donneur : 3 onglets + accès à la localisation d'un hôpital
                         composable(route = Screen.DonorHome.route) {
-                            DonorHomeScreen(onSignedOut = { navController.navigateToWelcome() })
+                            DonorHomeScreen(
+                                onSignedOut = { navController.navigateToWelcome() },
+                                onNavigateToLocation = { name, city ->
+                                    // Uri.encode protège les espaces et les accents dans la route
+                                    navController.navigate(
+                                        Screen.HospitalLocation.route + "/${Uri.encode(name)}/${Uri.encode(city)}"
+                                    )
+                                }
+                            )
                         }
+
+                        // Espace hôpital : 3 onglets
                         composable(route = Screen.HospitalHome.route) {
                             HospitalHomeScreen(
                                 onNavigateToPublish = { navController.navigate(Screen.PublishRequest.route) },
@@ -80,6 +94,14 @@ class MainActivity : ComponentActivity() {
                             route = Screen.RequestDetail.route + "/{${Constants.PARAM_REQUEST_ID}}"
                         ) {
                             RequestDetailScreen(onBack = { navController.popBackStack() })
+                        }
+
+                        // Localisation d'un hôpital (API REST OpenStreetMap)
+                        composable(
+                            route = Screen.HospitalLocation.route +
+                                    "/{${Constants.PARAM_HOSPITAL_NAME}}/{${Constants.PARAM_HOSPITAL_CITY}}"
+                        ) {
+                            HospitalLocationScreen(onBack = { navController.popBackStack() })
                         }
                     }
                 }

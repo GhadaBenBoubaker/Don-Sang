@@ -9,4 +9,5 @@ sealed class Screen(val route: String) {
     data object HospitalHome : Screen("hospital_home_screen")
     data object PublishRequest : Screen("publish_request_screen")
     data object RequestDetail : Screen("request_detail_screen")
+    data object HospitalLocation : Screen("hospital_location_screen")
 }

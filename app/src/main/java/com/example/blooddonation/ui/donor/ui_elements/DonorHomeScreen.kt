@@ -48,6 +48,7 @@ private enum class DonorTab(val label: String, val icon: ImageVector) {
 @Composable
 fun DonorHomeScreen(
     onSignedOut: () -> Unit,
+    onNavigateToLocation: (String, String) -> Unit,
     viewModel: DonorHomeViewModel = hiltViewModel()
 ) {
     // Un seul ViewModel pour les 3 onglets : les données restent synchronisées
@@ -104,6 +105,7 @@ fun DonorHomeScreen(
                     donor = donor,
                     onRespond = viewModel::respond,
                     onDismissMessage = viewModel::dismissMessage,
+                    onLocateHospital = onNavigateToLocation,
                     modifier = Modifier.padding(innerPadding)
                 )
                 DonorTab.HISTORY -> HistoryTab(

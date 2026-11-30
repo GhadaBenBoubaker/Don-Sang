@@ -20,6 +20,7 @@ import com.example.blooddonation.domain.models.BloodRequest
 import com.example.blooddonation.domain.models.ResponseStatus
 import com.example.blooddonation.ui.components.BloodTypeBadge
 import com.example.blooddonation.ui.components.PrimaryButton
+import com.example.blooddonation.ui.components.SecondaryButton
 import com.example.blooddonation.ui.components.UrgencyBadge
 import com.example.blooddonation.ui.theme.BloodRed
 import com.example.blooddonation.ui.theme.LightPink
@@ -34,7 +35,8 @@ fun RequestCard(
     responseStatus: ResponseStatus?,   // null = le donneur n'a pas encore répondu
     canRespond: Boolean,               // le donneur est éligible
     isSending: Boolean,                // envoi de la réponse en cours
-    onRespond: () -> Unit
+    onRespond: () -> Unit,
+    onLocate: () -> Unit               // ouvre la localisation de l'hôpital (API OpenStreetMap)
 ) {
     // Part des poches déjà confirmées, entre 0 et 1 (pour la barre de progression)
     val progress = (request.unitsCollected.toFloat() / request.unitsNeeded).coerceIn(0f, 1f)
@@ -91,6 +93,13 @@ fun RequestCard(
                 "L'hôpital n'a pas retenu ta réponse", Color(0xFF6B7280)
             )
         }
+
+        // Bouton qui utilise l'API de localisation
+        SecondaryButton(
+            text = "Localiser l'hôpital",
+            onClick = onLocate,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 

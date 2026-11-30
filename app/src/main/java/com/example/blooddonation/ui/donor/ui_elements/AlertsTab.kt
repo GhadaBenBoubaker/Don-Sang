@@ -34,6 +34,7 @@ fun AlertsTab(
     donor: Donor,
     onRespond: (String) -> Unit,
     onDismissMessage: () -> Unit,
+    onLocateHospital: (String, String) -> Unit,   // (nom de l'hôpital, ville)
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -64,7 +65,8 @@ fun AlertsTab(
                 responseStatus = state.responseStatuses[request.id],
                 canRespond = state.eligibility is EligibilityStatus.Eligible,
                 isSending = state.respondingRequestId == request.id,
-                onRespond = { onRespond(request.id) }
+                onRespond = { onRespond(request.id) },
+                onLocate = { onLocateHospital(request.hospitalName, request.city) }
             )
         }
     }
