@@ -114,7 +114,7 @@ fun RequestDetailScreen(
             } else {
                 if (request.isFulfilled) {
                     Text(
-                        text = "Objectif atteint ! Tu peux clôturer la demande.",
+                        text = "Objectif atteint ! Tu ne peux plus accepter de donneur. Refuse les autres réponses ou clôture la demande.",
                         color = UrgencyNormal,
                         fontWeight = FontWeight.Bold
                     )
@@ -148,6 +148,7 @@ fun RequestDetailScreen(
                         ResponseRow(
                             response = response,
                             canReview = !isClosed,
+                            canAccept = !request.isFulfilled,
                             isWorking = state.isWorking,
                             onAccept = { viewModel.review(response.id, accept = true) },
                             onReject = { viewModel.review(response.id, accept = false) },
@@ -166,6 +167,7 @@ fun RequestDetailScreen(
 private fun ResponseRow(
     response: DonorResponse,
     canReview: Boolean,       // false si la demande est clôturée
+    canAccept: Boolean,       // false si le nombre de poches demandé est atteint   // false si la demande est clôturée
     isWorking: Boolean,
     onAccept: () -> Unit,
     onReject: () -> Unit,
@@ -199,7 +201,7 @@ private fun ResponseRow(
         when (response.status) {
             ResponseStatus.PENDING -> if (canReview) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PrimaryButton("Accepter", onClick = onAccept, modifier = Modifier.weight(1f), enabled = !isWorking)
+                    PrimaryButton("Accepter", onClick = onAccept, modifier = Modifier.weight(1f), enabled = !isWorking && canAccept)
                     SecondaryButton("Refuser", onClick = onReject, modifier = Modifier.weight(1f))
                 }
             }

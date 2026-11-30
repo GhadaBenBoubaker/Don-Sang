@@ -1,35 +1,64 @@
 package com.example.blooddonation.data.repositories
 
-import com.example.blooddonation.data.data_sources.local.Account
-import com.example.blooddonation.data.data_sources.local.FakeDataSource
+import com.example.blooddonation.data.data_sources.local.BloodDonationDatabase
+import com.example.blooddonation.data.data_sources.local.dao.UserDao
+import com.example.blooddonation.data.data_sources.local.entities.toDomain
+import com.example.blooddonation.data.data_sources.local.entities.toEntity
 import com.example.blooddonation.domain.models.AppUser
 import com.example.blooddonation.domain.models.BloodType
-import com.example.blooddonation.domain.models.Donor
-import com.example.blooddonation.domain.models.UserRole
-import kotlinx.coroutines.delay
+import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.update
-import java.util.UUID
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
+/**
+ * Authentification : Firebase Auth + copie du profil dans Room.
+ * - Firebase Auth garde la session sur le téléphone, même sans réseau : on connaît donc
+ *   l'id de l'utilisateur au démarrage.
+ * - Son profil (nom, rôle...) est lu depuis Room, donc disponible hors ligne.
+ * - Connexion, inscription, changement de mot de passe : ils passent par Firebase (réseau obligatoire).
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
 class AuthRepositoryImpl @Inject constructor(
-    private val dataSource: FakeDataSource
+    private val auth: FirebaseAuth,
+    private val remote: FirebaseAuthRepository,
+    private val userDao: UserDao,
+    private val database: BloodDonationDatabase
 ) : AuthRepository {
 
+    /** L'id de l'utilisateur connecté (null = personne). Fonctionne sans réseau. */
+    private fun observeUserId(): Flow<String?> = callbackFlow {
+        val listener = FirebaseAuth.AuthStateListener { trySend(it.currentUser?.uid) }
+        auth.addAuthStateListener(listener)
+        awaitClose { auth.removeAuthStateListener(listener) }
+    }.distinctUntilChanged()
+
     override fun observeCurrentUser(): Flow<AppUser?> =
-        combine(dataSource.currentUserId, dataSource.accounts) { id, accounts ->
-            accounts.firstOrNull { it.user.id == id }?.user
+        observeUserId().flatMapLatest { uid ->
+            if (uid == null) {
+                flowOf<AppUser?>(null)
+            } else {
+                offlineFirst(
+                    // filterNotNull : tant que le profil n'est pas en base, on n'émet rien
+                    // (sinon on croirait à tort que l'utilisateur est déconnecté)
+                    local = userDao.observeUser(uid).filterNotNull().map { it.toDomain() },
+                    remote = remote.observeCurrentUser(),
+                    saveRemote = { user -> if (user != null) userDao.upsertUser(user.toEntity()) }
+                )
+            }
         }
 
-    override suspend fun signIn(email: String, password: String): AppUser {
-        delay(500)
-        val account = dataSource.accounts.value.firstOrNull {
-            it.user.email.equals(email.trim(), ignoreCase = true) && it.password == password
-        } ?: throw IllegalArgumentException("Email ou mot de passe incorrect")
-        dataSource.currentUserId.value = account.user.id
-        return account.user
-    }
+    override suspend fun signIn(email: String, password: String): AppUser =
+        remote.signIn(email, password)
 
     override suspend fun registerDonor(
         name: String,
@@ -39,66 +68,24 @@ class AuthRepositoryImpl @Inject constructor(
         city: String,
         birthDate: Long,
         lastDonationDate: Long?
-    ): AppUser {
-        delay(500)
-        checkEmailFree(email)
-        val user = AppUser(UUID.randomUUID().toString(), name, email.trim(), UserRole.DONOR, city)
-        dataSource.accounts.update { it + Account(user, password) }
-        dataSource.donors.update {
-            it + Donor(user.id, name, bloodType, city, lastDonationDate, birthDate)
-        }
-        dataSource.currentUserId.value = user.id
-        return user
-    }
+    ): AppUser = remote.registerDonor(name, email, password, bloodType, city, birthDate, lastDonationDate)
 
     override suspend fun registerHospital(
         name: String,
         email: String,
         password: String,
         city: String
-    ): AppUser {
-        delay(500)
-        checkEmailFree(email)
-        val user = AppUser(UUID.randomUUID().toString(), name, email.trim(), UserRole.HOSPITAL, city)
-        dataSource.accounts.update { it + Account(user, password) }
-        dataSource.currentUserId.value = user.id
-        return user
-    }
+    ): AppUser = remote.registerHospital(name, email, password, city)
 
     override suspend fun signOut() {
-        dataSource.currentUserId.value = null
-    }
-    override suspend fun updateProfile(userId: String, name: String, city: String) {
-        delay(400)
-        // Le nom et la ville changent partout où ils apparaissent
-        dataSource.accounts.update { list ->
-            list.map { if (it.user.id == userId) it.copy(user = it.user.copy(name = name, city = city)) else it }
-        }
-        dataSource.donors.update { list ->
-            list.map { if (it.id == userId) it.copy(name = name, city = city) else it }
-        }
-        dataSource.responses.update { list ->
-            list.map { if (it.donorId == userId) it.copy(donorName = name) else it }
-        }
-        dataSource.requests.update { list ->
-            list.map { if (it.hospitalId == userId) it.copy(hospitalName = name) else it }
-        }
+        remote.signOut()
+        // Données de santé : on vide la copie locale pour que le prochain utilisateur du téléphone ne la voie pas
+        withContext(Dispatchers.IO) { database.clearAllTables() }
     }
 
-    override suspend fun changePassword(userId: String, oldPassword: String, newPassword: String) {
-        delay(400)
-        val account = dataSource.accounts.value.firstOrNull { it.user.id == userId }
-            ?: throw IllegalStateException("Compte introuvable")
-        if (account.password != oldPassword) {
-            throw IllegalArgumentException("Ancien mot de passe incorrect")
-        }
-        dataSource.accounts.update { list ->
-            list.map { if (it.user.id == userId) it.copy(password = newPassword) else it }
-        }
-    }
+    override suspend fun updateProfile(userId: String, name: String, city: String) =
+        remote.updateProfile(userId, name, city)
 
-    private fun checkEmailFree(email: String) {
-        val taken = dataSource.accounts.value.any { it.user.email.equals(email.trim(), ignoreCase = true) }
-        if (taken) throw IllegalStateException("Cet email est déjà utilisé")
-    }
+    override suspend fun changePassword(userId: String, oldPassword: String, newPassword: String) =
+        remote.changePassword(userId, oldPassword, newPassword)
 }
