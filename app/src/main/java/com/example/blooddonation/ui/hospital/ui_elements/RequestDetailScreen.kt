@@ -28,10 +28,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.blooddonation.common.DateUtils
+import com.example.blooddonation.domain.models.DonorResponse
 import com.example.blooddonation.domain.models.RequestStatus
+import com.example.blooddonation.domain.models.ResponseStatus
 import com.example.blooddonation.ui.components.BloodTypeBadge
 import com.example.blooddonation.ui.components.MessageBanner
 import com.example.blooddonation.ui.components.PrimaryButton
+import com.example.blooddonation.ui.components.SecondaryButton
 import com.example.blooddonation.ui.components.SectionTitle
 import com.example.blooddonation.ui.components.UrgencyBadge
 import com.example.blooddonation.ui.hospital.state_holder.RequestDetailViewModel
@@ -41,6 +44,7 @@ import com.example.blooddonation.ui.theme.NavyText
 import com.example.blooddonation.ui.theme.SoftPink
 import com.example.blooddonation.ui.theme.TitleBlue
 import com.example.blooddonation.ui.theme.UrgencyNormal
+import com.example.blooddonation.ui.theme.UrgencyUrgent
 
 @Composable
 fun RequestDetailScreen(
@@ -92,7 +96,7 @@ fun RequestDetailScreen(
                 Text(request.city, color = NavyText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text("Publiée le ${DateUtils.formatDateTime(request.createdAt)}", color = NavyText, fontSize = 14.sp)
                 Text(
-                    text = "${request.unitsCollected} / ${request.unitsNeeded} poches promises",
+                    text = "${request.unitsCollected} / ${request.unitsNeeded} poches confirmées",
                     color = NavyText,
                     fontSize = 14.sp
                 )
@@ -116,15 +120,20 @@ fun RequestDetailScreen(
                     )
                 }
                 PrimaryButton(
-                    text = if (state.isClosing) "Clôture…" else "Clôturer la demande",
+                    text = if (state.isWorking) "Veuillez patienter…" else "Clôturer la demande",
                     onClick = viewModel::closeRequest,
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !state.isClosing
+                    enabled = !state.isWorking
                 )
             }
 
             // Liste des donneurs qui ont répondu
             SectionTitle("Donneurs qui ont répondu (${state.responses.size})", textAlign = TextAlign.Start)
+            Text(
+                text = "Accepte un donneur pour confirmer sa venue. Après le don, appuie sur « Don effectué ».",
+                color = NavyText,
+                fontSize = 14.sp
+            )
             if (state.responses.isEmpty()) {
                 Text("Aucun donneur n'a encore répondu.", color = NavyText)
             } else {
@@ -133,24 +142,74 @@ fun RequestDetailScreen(
                         .fillMaxWidth()
                         .background(SoftPink, RoundedCornerShape(24.dp))
                         .padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(24.dp)
                 ) {
                     state.responses.forEach { response ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(response.donorName, color = NavyText, fontWeight = FontWeight.Bold)
-                                Text(DateUtils.formatDateTime(response.respondedAt), color = NavyText, fontSize = 14.sp)
-                            }
-                            BloodTypeBadge(response.bloodType.label)
-                        }
+                        ResponseRow(
+                            response = response,
+                            canReview = !isClosed,
+                            isWorking = state.isWorking,
+                            onAccept = { viewModel.review(response.id, accept = true) },
+                            onReject = { viewModel.review(response.id, accept = false) },
+                            onComplete = { viewModel.completeDonation(response.id) }
+                        )
                     }
                 }
             }
         }
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+/** Une ligne de donneur : infos, statut, et les boutons adaptés au statut. */
+@Composable
+private fun ResponseRow(
+    response: DonorResponse,
+    canReview: Boolean,       // false si la demande est clôturée
+    isWorking: Boolean,
+    onAccept: () -> Unit,
+    onReject: () -> Unit,
+    onComplete: () -> Unit
+) {
+    val statusColor = when (response.status) {
+        ResponseStatus.PENDING -> UrgencyUrgent
+        ResponseStatus.ACCEPTED, ResponseStatus.COMPLETED -> UrgencyNormal
+        ResponseStatus.REJECTED -> Color(0xFF6B7280)
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(response.donorName, color = NavyText, fontWeight = FontWeight.Bold)
+                Text(DateUtils.formatDateTime(response.respondedAt), color = NavyText, fontSize = 14.sp)
+            }
+            BloodTypeBadge(response.bloodType.label)
+        }
+
+        Text(response.status.label, color = statusColor, fontWeight = FontWeight.Bold)
+
+        // Les boutons changent selon le statut du donneur
+        when (response.status) {
+            ResponseStatus.PENDING -> if (canReview) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PrimaryButton("Accepter", onClick = onAccept, modifier = Modifier.weight(1f), enabled = !isWorking)
+                    SecondaryButton("Refuser", onClick = onReject, modifier = Modifier.weight(1f))
+                }
+            }
+            ResponseStatus.ACCEPTED -> PrimaryButton(
+                text = "Don effectué",
+                onClick = onComplete,
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !isWorking
+            )
+            ResponseStatus.COMPLETED, ResponseStatus.REJECTED -> Unit
+        }
     }
 }
